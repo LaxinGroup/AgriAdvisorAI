@@ -10,7 +10,36 @@ import { createAuthentication, createCuratorAuthorization } from './auth.js';
 import { sourceRepository } from './database.js';
 import { createGeminiEmbedder } from './embeddings.js';
 import { createGeminiAnswerer } from './gemini.js';
+import { PUSH_TOKEN_PATTERN, createPushSender } from './push.js';
 import { SourceIngestionError, createSourceIngestion } from './source-ingestion.js';
+import { SupportError, createSupportService, scheduleSupportCleanup } from './support.js';
+
+function formatSupportRequest(row, isCurator) {
+  return {
+    id: row.id,
+    status: row.status,
+    origin: row.origin,
+    aiReason: row.ai_reason,
+    language: row.language,
+    createdAt: row.created_at,
+    lastMessageAt: row.last_message_at,
+    ...(row.question !== undefined ? { question: row.question } : {}),
+    // Only curators need to know who asked.
+    ...(isCurator
+      ? { requester: { name: row.requester_name ?? null, email: row.requester_email ?? null } }
+      : {}),
+  };
+}
+
+function formatSupportMessage(row, userId) {
+  return {
+    id: row.id,
+    senderRole: row.sender_role,
+    body: row.body,
+    createdAt: row.created_at,
+    mine: row.sender_id === userId,
+  };
+}
 
 const PROFILE_LANGUAGES = new Set(['en', 'afr', 'es', 'fr']);
 
@@ -35,6 +64,8 @@ export function createApp({
   generateAnswer,
   // Same convention for meaning-based search: null turns it off.
   embedder,
+  // Push sender; tests pass a fake. Defaults to Expo's push service.
+  sendPush,
 } = {}) {
   const app = express();
   const answerer = generateAnswer === undefined ? createGeminiAnswerer() : generateAnswer;
@@ -43,6 +74,12 @@ export function createApp({
   const requireCurator = createCuratorAuthorization((userId) => repository.isCurator(userId));
   const sourceIngestion =
     ingestion ?? createSourceIngestion({ repository, embedder: searchEmbedder });
+  const support = createSupportService({
+    repository,
+    sendPush: sendPush ?? createPushSender({
+      onInvalidToken: (token) => repository.deleteInvalidPushToken(token),
+    }),
+  });
 
   // Embeds the question for meaning-based search; on failure, search uses keywords only.
   async function embedQuestion(message) {
@@ -126,6 +163,67 @@ export function createApp({
     });
   });
 
+  app.get('/api/me', authenticate, async (request, response) => {
+    response.json({ isCurator: await repository.isCurator(request.auth.userId) });
+  });
+
+  // Devices register their Expo push token after sign-in and remove it at sign-out.
+  app.post('/api/push-tokens', authenticate, async (request, response) => {
+    const token = request.body?.token;
+    if (typeof token !== 'string' || !PUSH_TOKEN_PATTERN.test(token)) {
+      response.status(400).json({ error: 'The push token is invalid.' });
+      return;
+    }
+    await repository.savePushToken(token, request.auth.userId);
+    response.sendStatus(204);
+  });
+
+  app.delete('/api/push-tokens', authenticate, async (request, response) => {
+    const token = request.body?.token;
+    if (typeof token !== 'string' || !PUSH_TOKEN_PATTERN.test(token)) {
+      response.status(400).json({ error: 'The push token is invalid.' });
+      return;
+    }
+    await repository.deletePushToken(token, request.auth.userId);
+    response.sendStatus(204);
+  });
+
+  app.get('/api/support/requests', authenticate, async (request, response) => {
+    const { isCurator, requests } = await support.list(request.auth.userId);
+    response.json({
+      isCurator,
+      requests: requests.map((row) => formatSupportRequest(row, isCurator)),
+    });
+  });
+
+  app.post('/api/support/requests', authenticate, async (request, response) => {
+    const created = await support.create(request.auth.userId, request.body);
+    response.status(201).json({ request: formatSupportRequest(created, false) });
+  });
+
+  app.get('/api/support/requests/:id', authenticate, async (request, response) => {
+    const userId = request.auth.userId;
+    const result = await support.get(userId, request.params.id);
+    response.json({
+      isCurator: result.isCurator,
+      request: formatSupportRequest(result.request, result.isCurator),
+      messages: result.messages.map((row) => formatSupportMessage(row, userId)),
+    });
+  });
+
+  app.post('/api/support/requests/:id/messages', authenticate, async (request, response) => {
+    const userId = request.auth.userId;
+    const result = await support.reply(userId, request.params.id, request.body);
+    response.status(201).json({
+      message: formatSupportMessage(result.message, userId),
+      status: result.status,
+    });
+  });
+
+  app.post('/api/support/requests/:id/close', authenticate, async (request, response) => {
+    response.json(await support.close(request.auth.userId, request.params.id));
+  });
+
   app.get('/api/sources', authenticate, async (request, response) => {
     const [sources, canManage] = await Promise.all([
       sourceIngestion.list(),
@@ -190,7 +288,7 @@ export function createApp({
       response.status(400).json({ error: 'The PDF upload could not be processed.' });
       return;
     }
-    if (error instanceof SourceIngestionError) {
+    if (error instanceof SourceIngestionError || error instanceof SupportError) {
       response.status(error.status).json({ error: error.message });
       return;
     }
@@ -212,4 +310,6 @@ if (isMainModule) {
   app.listen(port, '0.0.0.0', () => {
     console.info(`Assistant API listening on port ${port}`);
   });
+  // Only the real server cleans up; test apps never run this.
+  scheduleSupportCleanup(sourceRepository);
 }

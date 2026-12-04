@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "420209003575",
+    "project_id": "agriadvisor-ai-d9093",
+    "storage_bucket": "agriadvisor-ai-d9093.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:420209003575:android:4c5642432c22e168e603b2",
+        "android_client_info": {
+          "package_name": "com.unkulunkulu_laxin.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdoourlAT6whrVcWlKQ_EfddhbAWRCh-4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

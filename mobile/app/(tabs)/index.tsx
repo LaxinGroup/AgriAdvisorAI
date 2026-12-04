@@ -10,12 +10,126 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { askAssistant, type AssistantResponse } from '@/lib/assistant';
+import { router } from 'expo-router';
+
+import { usePlaceholderColor } from '@/components/PasswordInput';
+import { askAssistant, type AssistantResponse, type SupportedLocale } from '@/lib/assistant';
 import { useLanguage } from '@/lib/i18n';
+import { createSupportRequest, useIsCurator, type SupportAiReason } from '@/lib/support';
 
 type ConversationItem =
   | { id: string; role: 'user'; text: string }
-  | { id: string; role: 'assistant'; response: AssistantResponse };
+  | { id: string; role: 'assistant'; question: string; response: AssistantResponse };
+
+function aiReasonOf(response: AssistantResponse): SupportAiReason {
+  if (response.intent_category === 'eligibility_check') return 'eligibility';
+  return response.citations.length > 0 ? 'partial' : 'no_match';
+}
+
+// "Send to a specialist": the user confirms before the question is shared with curators.
+function SpecialistHandoff({
+  question,
+  response,
+  locale,
+}: {
+  question: string;
+  response: AssistantResponse;
+  locale: SupportedLocale;
+}) {
+  const { errorMessage, t } = useLanguage();
+  const placeholderColor = usePlaceholderColor();
+  const [isOpen, setIsOpen] = useState(false);
+  const [details, setDetails] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [sent, setSent] = useState(false);
+
+  async function send() {
+    if (isSending) return;
+    setIsSending(true);
+    setError(null);
+    try {
+      const extra = details.trim();
+      await createSupportRequest({
+        message: extra ? `${question}\n\n${extra}` : question,
+        origin: 'assistant',
+        aiReason: aiReasonOf(response),
+        language: locale,
+      });
+      setSent(true);
+    } catch (sendError) {
+      setError(sendError);
+    } finally {
+      setIsSending(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <View className="mt-3">
+        <Text className="text-sm text-slate-800 dark:text-slate-100">{t('ask.specialistSent')}</Text>
+        <Pressable
+          accessibilityRole="button"
+          className="mt-1 min-h-11 justify-center self-start active:opacity-75"
+          onPress={() => router.push('/(tabs)/support')}>
+          <Text className="text-sm font-semibold text-brand-700 dark:text-brand-300">
+            {t('support.openSupport')}
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (!isOpen) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        className="mt-3 min-h-11 items-center justify-center self-start rounded-xl bg-brand-600 px-4 active:opacity-75"
+        onPress={() => setIsOpen(true)}>
+        <Text className="text-sm font-semibold text-white">{t('ask.sendToSpecialist')}</Text>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View className="mt-3">
+      <TextInput
+        accessibilityLabel={t('ask.specialistDetailsPlaceholder')}
+        className="min-h-20 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+        maxLength={3000}
+        multiline
+        onChangeText={setDetails}
+        placeholder={t('ask.specialistDetailsPlaceholder')}
+        placeholderTextColor={placeholderColor}
+        textAlignVertical="top"
+        value={details}
+      />
+      {error ? (
+        <Text accessibilityRole="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
+          {errorMessage(error, 'support.sendFailed')}
+        </Text>
+      ) : null}
+      <View className="mt-2 flex-row gap-2">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isSending }}
+          className="min-h-11 justify-center rounded-xl bg-brand-600 px-4 active:opacity-75"
+          disabled={isSending}
+          onPress={() => void send()}>
+          <Text className="text-sm font-semibold text-white">
+            {isSending ? t('support.sending') : t('support.send')}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          className="min-h-11 justify-center px-3 active:opacity-75"
+          onPress={() => setIsOpen(false)}>
+          <Text className="text-sm text-slate-600 dark:text-slate-300">{t('common.cancel')}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
 const CARD_STYLES = {
   success: 'border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950',
@@ -58,6 +172,8 @@ export default function AssistantScreen() {
     }),
     [t],
   );
+  // Curators answer support requests rather than send them, so they don't get the button.
+  const isCurator = useIsCurator();
   const [messages, setMessages] = useState<ConversationItem[]>([]);
   const [draft, setDraft] = useState('');
   const [lastQuestion, setLastQuestion] = useState('');
@@ -81,7 +197,7 @@ export default function AssistantScreen() {
       const response = await askAssistant(question, locale);
       setMessages((current) => [
         ...current,
-        { id: `${Date.now()}-assistant`, role: 'assistant', response },
+        { id: `${Date.now()}-assistant`, role: 'assistant', question, response },
       ]);
     } catch {
       setHasError(true);
@@ -166,6 +282,9 @@ export default function AssistantScreen() {
               <Text className="mt-1 text-xs text-slate-700 dark:text-slate-200">
                 {copy.queueLabels[response.escalation_payload.routing_queue]}
               </Text>
+              {isCurator !== true ? (
+                <SpecialistHandoff question={item.question} response={response} locale={locale} />
+              ) : null}
             </View>
           )}
         </View>

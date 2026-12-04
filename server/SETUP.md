@@ -116,6 +116,29 @@ Each passage is embedded once when its source is added, and each question once w
 is asked. If an embedding call fails, the source is still saved and questions fall back
 to keyword search.
 
+## 8. Support requests and push notifications
+
+1. Apply the updated `schema.sql`. It adds `support_requests`, `support_messages`, and
+   `push_tokens`. Requester names and emails are read from Neon Auth, not copied.
+2. Push notifications are sent through Expo's push service
+   (`https://exp.host/--/api/v2/push/send`); the server needs no extra key unless
+   "enhanced push security" is enabled for the project on expo.dev.
+3. The mobile app needs Firebase for Android push: put the project's
+   `google-services.json` in `mobile/` (safe to commit) and upload the Firebase
+   service-account key to EAS (`eas credentials` → Android → FCM V1). Never commit the
+   service-account key. Push does not work in Expo Go on Android; use an EAS build.
+
+Rules: users see only their own requests; curators (the allowlist) see all, get a push for
+every new request and user message (with a short preview), and can reply and close. Users
+get a push without message content when a curator replies. A user message reopens a
+closed request. Devices with tokens Expo reports as `DeviceNotRegistered` are removed.
+
+Retention: a request that is closed and has had no activity (no message or status change)
+for 1 calendar month is deleted with its messages. The server runs this cleanup when it
+starts and every 6 hours while it runs, so on a host that sleeps when idle, deletion can
+happen somewhat after the one-month mark, never before. Waiting and answered requests are
+never deleted automatically. The period is `CLOSED_REQUEST_RETENTION` in `support.js`.
+
 ## Processing behavior
 
 - Public HTTP/HTTPS webpages and direct PDF links are accepted. Private and local

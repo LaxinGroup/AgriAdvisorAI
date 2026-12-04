@@ -7,6 +7,7 @@ import '../global.css';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
+import { registerForPushNotifications, useSupportNotificationHandling } from '@/lib/notifications';
 import { useColorScheme } from '@/components/useColorScheme';
 import { Redirect, useSegments, type Href } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
@@ -53,6 +54,13 @@ function RootLayoutNav() {
   const { error, refreshSession, state, user } = useAuth();
   const { errorMessage, t } = useLanguage();
   const segments = useSegments();
+  const userId = user?.id ?? null;
+
+  // Register this device for support notifications once someone is signed in.
+  useEffect(() => {
+    if (userId) void registerForPushNotifications();
+  }, [userId]);
+  useSupportNotificationHandling(userId !== null);
 
   useEffect(() => {
     if (state !== 'loading') {
@@ -95,6 +103,7 @@ function RootLayoutNav() {
       <Stack>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="support/[id]" options={{ title: t('support.threadTitle') }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>

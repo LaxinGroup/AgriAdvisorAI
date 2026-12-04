@@ -234,6 +234,166 @@ export const sourceRepository = {
       [id, toVectorLiteral(embedding)],
     );
   },
+
+  // --- Support ---
+
+  async createSupportRequest({ ownerId, origin, aiReason, language, message }) {
+    const client = await getPool().connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `INSERT INTO support_requests (owner_id, origin, ai_reason, language)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id::text, status, origin, ai_reason, language, created_at, last_message_at`,
+        [ownerId, origin, aiReason, language],
+      );
+      const request = result.rows[0];
+      await client.query(
+        `INSERT INTO support_messages (request_id, sender_id, sender_role, body)
+         VALUES ($1, $2, 'user', $3)`,
+        [request.id, ownerId, message],
+      );
+      await client.query('COMMIT');
+      return request;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+
+  // ownerId null = all requests (curator inbox), open ones first.
+  async listSupportRequests({ ownerId }) {
+    const result = await getPool().query(
+      `SELECT r.id::text, r.status, r.origin, r.ai_reason, r.language,
+              r.created_at, r.last_message_at,
+              first_message.body AS question,
+              COALESCE(p.display_name, u.name) AS requester_name,
+              u.email AS requester_email
+       FROM support_requests r
+       LEFT JOIN LATERAL (
+         SELECT body FROM support_messages m
+         WHERE m.request_id = r.id ORDER BY m.created_at LIMIT 1
+       ) first_message ON true
+       LEFT JOIN user_profiles p ON p.auth_user_id = r.owner_id
+       LEFT JOIN neon_auth."user" u ON u.id::text = r.owner_id
+       WHERE ($1::text IS NULL OR r.owner_id = $1)
+       ORDER BY (r.status = 'closed'), r.last_message_at DESC
+       LIMIT 200`,
+      [ownerId],
+    );
+    return result.rows;
+  },
+
+  async getSupportRequest(id) {
+    const result = await getPool().query(
+      `SELECT r.id::text, r.owner_id, r.status, r.origin, r.ai_reason, r.language,
+              r.created_at, r.last_message_at,
+              COALESCE(p.display_name, u.name) AS requester_name,
+              u.email AS requester_email
+       FROM support_requests r
+       LEFT JOIN user_profiles p ON p.auth_user_id = r.owner_id
+       LEFT JOIN neon_auth."user" u ON u.id::text = r.owner_id
+       WHERE r.id = $1`,
+      [id],
+    );
+    return result.rows[0] ?? null;
+  },
+
+  async listSupportMessages(requestId) {
+    const result = await getPool().query(
+      `SELECT id::text, sender_id, sender_role, body, created_at
+       FROM support_messages WHERE request_id = $1 ORDER BY created_at`,
+      [requestId],
+    );
+    return result.rows;
+  },
+
+  async addSupportMessage({ requestId, senderId, senderRole, body, status }) {
+    const client = await getPool().connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `INSERT INTO support_messages (request_id, sender_id, sender_role, body)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id::text, sender_id, sender_role, body, created_at`,
+        [requestId, senderId, senderRole, body],
+      );
+      await client.query(
+        `UPDATE support_requests
+         SET status = $2, last_message_at = now(), updated_at = now()
+         WHERE id = $1`,
+        [requestId, status],
+      );
+      await client.query('COMMIT');
+      return result.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+
+  // Deletes closed requests (and their messages) with no activity for the given period,
+  // e.g. '1 month'. Returns how many were deleted.
+  async deleteStaleClosedSupportRequests(period) {
+    const result = await getPool().query(
+      `DELETE FROM support_requests
+       WHERE status = 'closed' AND updated_at < now() - $1::interval`,
+      [period],
+    );
+    return result.rowCount;
+  },
+
+  async setSupportStatus(id, status) {
+    const result = await getPool().query(
+      `UPDATE support_requests SET status = $2, updated_at = now() WHERE id = $1 RETURNING id`,
+      [id, status],
+    );
+    return result.rowCount > 0;
+  },
+
+  // --- Push tokens ---
+
+  async savePushToken(token, userId) {
+    // A token belongs to one device; if another account signs in on it, it moves over.
+    await getPool().query(
+      `INSERT INTO push_tokens (token, user_id) VALUES ($1, $2)
+       ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, updated_at = now()`,
+      [token, userId],
+    );
+  },
+
+  async deletePushToken(token, userId) {
+    await getPool().query('DELETE FROM push_tokens WHERE token = $1 AND user_id = $2', [token, userId]);
+  },
+
+  async deleteInvalidPushToken(token) {
+    await getPool().query('DELETE FROM push_tokens WHERE token = $1', [token]);
+  },
+
+  async listCuratorPushTargets() {
+    const result = await getPool().query(
+      `SELECT t.token, COALESCE(p.preferred_language, 'en') AS language
+       FROM push_tokens t
+       JOIN curator_allowlist c ON c.auth_user_id = t.user_id
+       LEFT JOIN user_profiles p ON p.auth_user_id = t.user_id`,
+    );
+    return result.rows;
+  },
+
+  async listUserPushTargets(userId) {
+    const result = await getPool().query(
+      `SELECT t.token, COALESCE(p.preferred_language, 'en') AS language
+       FROM push_tokens t
+       LEFT JOIN user_profiles p ON p.auth_user_id = t.user_id
+       WHERE t.user_id = $1`,
+      [userId],
+    );
+    return result.rows;
+  },
 };
 
 export async function closePool() {

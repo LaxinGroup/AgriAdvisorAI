@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - expo-notifications@58.1.10

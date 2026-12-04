@@ -60,6 +60,16 @@ function createNeonAuthClient() {
 
 let neonAuthClient: ReturnType<typeof createNeonAuthClient> | undefined;
 
+const beforeSignOutTasks = new Set<() => Promise<void>>();
+
+// Registers work to run just before signing out. Returns a function that unregisters it.
+export function addBeforeSignOut(task: () => Promise<void>) {
+  beforeSignOutTasks.add(task);
+  return () => {
+    beforeSignOutTasks.delete(task);
+  };
+}
+
 function getNeonAuthClient() {
   neonAuthClient ??= createNeonAuthClient();
   return neonAuthClient;
@@ -133,6 +143,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Runs while the session is still valid (e.g. removing this device's push token).
+    for (const task of beforeSignOutTasks) {
+      try {
+        await task();
+      } catch {
+        // Never block signing out.
+      }
+    }
     const result = await getNeonAuthClient().signOut();
     if (result.error) {
       throw new Error(result.error.message);
