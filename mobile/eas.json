@@ -6,10 +6,12 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "pnpm": "12.16.1"
     },
     "preview": {
       "distribution": "internal",
+      "pnpm": "12.16.1",
       "android": {"buildType": "apk"},
       "env":{
         "EXPO_PUBLIC_API_URL": "https://agriadvisorai-33wk.onrender.com/api",
@@ -18,6 +20,7 @@
     },
     "production": {
       "autoIncrement": true,
+      "pnpm": "12.16.1",
       "android": {  "buildType": "apk"},
       "env":{
         "EXPO_PUBLIC_API_URL": "https://agriadvisorai-33wk.onrender.com/api",
