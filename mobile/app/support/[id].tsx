@@ -1,9 +1,9 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   RefreshControl,
   Text,
@@ -31,6 +31,7 @@ const STATUS_STYLES = {
 
 export default function SupportThreadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const headerHeight = useHeaderHeight();
   const { errorMessage, t } = useLanguage();
   const placeholderColor = usePlaceholderColor();
   const listRef = useRef<FlatList<SupportMessage>>(null);
@@ -107,10 +108,12 @@ export default function SupportThreadScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50 dark:bg-zinc-950" edges={['left', 'right', 'bottom']}>
+      {/* Edge-to-edge Android doesn't resize for the keyboard, so pad on both platforms.
+          The offset is this screen's real header height (it includes the status bar). */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         className="w-full max-w-3xl flex-1 self-center"
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+        keyboardVerticalOffset={headerHeight}>
         {request ? (
           <View className="border-b border-slate-200 px-5 py-3 dark:border-zinc-800">
             <View className="flex-row items-center justify-between gap-3">

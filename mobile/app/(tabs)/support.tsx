@@ -1,6 +1,14 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Pressable,
+  RefreshControl,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { usePlaceholderColor } from '@/components/PasswordInput';
@@ -110,6 +118,8 @@ export default function SupportScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50 dark:bg-zinc-950" edges={['top', 'left', 'right']}>
+      {/* Edge-to-edge Android doesn't resize for the keyboard, so pad on both platforms. */}
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
       <View className="w-full max-w-3xl flex-1 self-center px-5 pt-4">
         <Text className="text-xl font-semibold text-slate-900 dark:text-slate-100">
           {isCurator ? t('support.inboxTitle') : t('support.title')}
@@ -202,6 +212,7 @@ export default function SupportScreen() {
           />
         )}
       </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

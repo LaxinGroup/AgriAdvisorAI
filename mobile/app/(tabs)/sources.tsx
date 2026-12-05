@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   Text,
@@ -267,7 +268,29 @@ export default function SourcesScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50 dark:bg-zinc-950" edges={['top', 'left', 'right']}>
-      <View className="w-full max-w-3xl flex-1 self-center px-5 pt-4">
+      {/* Edge-to-edge Android doesn't resize for the keyboard, so pad on both platforms.
+          The form is the list header, so the whole screen scrolls above the keyboard. */}
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
+      <FlatList
+        className="w-full max-w-3xl flex-1 self-center"
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24 }}
+        data={isLoading ? [] : sources}
+        keyboardShouldPersistTaps="handled"
+        keyExtractor={(item) => item.id}
+        ListEmptyComponent={
+          <Text className="py-6 text-sm text-slate-600 dark:text-slate-300">
+            {isLoading ? t('sources.loading') : t('sources.empty')}
+          </Text>
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void loadSources(true)}
+          />
+        }
+        renderItem={renderSource}
+        ListHeaderComponent={
+      <View className="pb-2">
         <Text className="text-xl font-semibold text-slate-900 dark:text-slate-100">
           {t('sources.title')}
         </Text>
@@ -394,32 +417,10 @@ export default function SourcesScreen() {
             </Pressable>
           </View>
         ) : null}
-
-        {isLoading ? (
-          <Text className="mt-6 text-sm text-slate-600 dark:text-slate-300">
-            {t('sources.loading')}
-          </Text>
-        ) : (
-          <FlatList
-            className="mt-2"
-            contentContainerStyle={{ paddingBottom: 24 }}
-            data={sources}
-            keyExtractor={(item) => item.id}
-            ListEmptyComponent={
-              <Text className="py-6 text-sm text-slate-600 dark:text-slate-300">
-                {t('sources.empty')}
-              </Text>
-            }
-            refreshControl={
-              <RefreshControl
-                refreshing={isRefreshing}
-                onRefresh={() => void loadSources(true)}
-              />
-            }
-            renderItem={renderSource}
-          />
-        )}
       </View>
+        }
+      />
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

@@ -12,6 +12,8 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // More room above the keyboard while typing.
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: '#476653',
         tabBarInactiveTintColor: colorScheme === 'dark' ? '#a1a1aa' : '#64748b',
         tabBarLabelStyle: {

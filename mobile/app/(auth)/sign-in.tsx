@@ -2,8 +2,8 @@ import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -40,9 +40,12 @@ export default function SignInScreen() {
   return (
     <SafeAreaView className="flex-1 bg-slate-50 dark:bg-zinc-950">
       <LanguageDropdown />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        className="flex-1 justify-center px-6">
+      {/* Android apps are edge-to-edge, so the window no longer resizes for the keyboard:
+          the padding behaviour is needed on both platforms. */}
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
+        <ScrollView
+          contentContainerClassName="flex-grow justify-center px-6 py-6"
+          keyboardShouldPersistTaps="handled">
         <View className="mx-auto w-full max-w-md">
           <Text className="text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">
             {t('signIn.title')}
@@ -116,6 +119,7 @@ export default function SignInScreen() {
             </Pressable>
           </Link>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

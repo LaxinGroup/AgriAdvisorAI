@@ -31,10 +31,13 @@ function SpecialistHandoff({
   question,
   response,
   locale,
+  onInputFocus,
 }: {
   question: string;
   response: AssistantResponse;
   locale: SupportedLocale;
+  // Lets the screen scroll this card above the keyboard.
+  onInputFocus: () => void;
 }) {
   const { errorMessage, t } = useLanguage();
   const placeholderColor = usePlaceholderColor();
@@ -99,6 +102,7 @@ function SpecialistHandoff({
         maxLength={3000}
         multiline
         onChangeText={setDetails}
+        onFocus={onInputFocus}
         placeholder={t('ask.specialistDetailsPlaceholder')}
         placeholderTextColor={placeholderColor}
         textAlignVertical="top"
@@ -208,7 +212,14 @@ export default function AssistantScreen() {
     requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
   }
 
-  function renderConversationItem({ item }: { item: ConversationItem }) {
+  // Once the keyboard has opened, bring the bottom of this message above it.
+  function scrollItemAboveKeyboard(index: number) {
+    setTimeout(() => {
+      listRef.current?.scrollToIndex({ index, viewPosition: 1, animated: true });
+    }, 300);
+  }
+
+  function renderConversationItem({ item, index }: { item: ConversationItem; index: number }) {
     if (item.role === 'user') {
       return (
         <View className="mb-4 items-end">
@@ -283,7 +294,12 @@ export default function AssistantScreen() {
                 {copy.queueLabels[response.escalation_payload.routing_queue]}
               </Text>
               {isCurator !== true ? (
-                <SpecialistHandoff question={item.question} response={response} locale={locale} />
+                <SpecialistHandoff
+                  question={item.question}
+                  response={response}
+                  locale={locale}
+                  onInputFocus={() => scrollItemAboveKeyboard(index)}
+                />
               ) : null}
             </View>
           )}
@@ -361,9 +377,9 @@ export default function AssistantScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50 dark:bg-zinc-950" edges={['top', 'left', 'right']}>
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* Android apps are edge-to-edge, so the window no longer resizes for the keyboard:
+          the padding behaviour is needed on both platforms. */}
+      <KeyboardAvoidingView className="flex-1" behavior="padding">
         <View className="w-full max-w-3xl flex-1 self-center">
           <View className="border-b border-slate-200 px-5 pb-3 pt-2 dark:border-zinc-800">
             <Text className="text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -392,6 +408,7 @@ export default function AssistantScreen() {
             keyExtractor={(item) => item.id}
             ListEmptyComponent={renderEmptyState}
             ListFooterComponent={renderFooter}
+            onScrollToIndexFailed={() => listRef.current?.scrollToEnd({ animated: true })}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
             renderItem={renderConversationItem}
           />
