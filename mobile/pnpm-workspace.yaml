@@ -1,2 +1,5 @@
 minimumReleaseAgeExclude:
   - expo-notifications@58.1.10
+# Flat node_modules (like npm). Some React Native packages (e.g. NativeWind's
+# react-native-css-interop) load Babel plugins they don't list as dependencies.
+nodeLinker: hoisted
