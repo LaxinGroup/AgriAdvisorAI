@@ -11,8 +11,6 @@ export const LANGUAGES: { code: SupportedLocale; label: string }[] = [
 // English is the complete reference list. Use {name} for values filled in at runtime.
 export const en = {
   // App-level
-  'app.signInUnavailable': 'Sign-in is unavailable',
-  'app.retrySignIn': 'Retry sign-in',
   'common.retry': 'Retry',
   'common.cancel': 'Cancel',
   'common.save': 'Save',
@@ -208,8 +206,6 @@ type Translations = Partial<Record<TranslationKey, string>>;
 
 // Any key missing below is shown in English (e.g. brand names, PDF, email placeholders).
 const afr: Translations = {
-  'app.signInUnavailable': 'Aanmelding is nie beskikbaar nie',
-  'app.retrySignIn': 'Probeer weer aanmeld',
   'common.cancel': 'Kanselleer',
   'common.save': 'Stoor',
   'common.delete': 'Skrap',
@@ -382,8 +378,6 @@ const afr: Translations = {
 };
 
 const es: Translations = {
-  'app.signInUnavailable': 'El inicio de sesión no está disponible',
-  'app.retrySignIn': 'Reintentar inicio de sesión',
   'common.cancel': 'Cancelar',
   'common.save': 'Guardar',
   'common.delete': 'Eliminar',
@@ -556,8 +550,6 @@ const es: Translations = {
 };
 
 const fr: Translations = {
-  'app.signInUnavailable': 'La connexion est indisponible',
-  'app.retrySignIn': 'Réessayer la connexion',
   'common.cancel': 'Annuler',
   'common.save': 'Enregistrer',
   'common.delete': 'Supprimer',

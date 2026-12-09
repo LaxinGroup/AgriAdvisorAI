@@ -1,7 +1,7 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import 'react-native-reanimated';
 import '../global.css';
 
@@ -12,8 +12,10 @@ import { ServerLoader } from '@/components/ServerLoader';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useServerWake } from '@/lib/serverWake';
 import { Redirect, useSegments, type Href } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+
+// Sign-in check retries: same rhythm and "taking longer" timing as the server check.
+const AUTH_RETRY_DELAY_MS = 3_000;
+const AUTH_SLOW_AFTER_MS = 90_000;
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -54,7 +56,7 @@ export default function RootLayout() {
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
   const { error, refreshSession, state, user } = useAuth();
-  const { errorMessage, t } = useLanguage();
+  const { t } = useLanguage();
   const segments = useSegments();
   const userId = user?.id ?? null;
 
@@ -72,31 +74,27 @@ function RootLayoutNav() {
     void SplashScreen.hideAsync();
   }, []);
 
-  // On start, show the loader until both sign-in and the server are ready.
-  if (state === 'loading' || (wakeReason === 'start' && serverState !== 'awake')) {
-    return <ServerLoader slow={serverState === 'slow'} />;
-  }
+  // If the sign-in check fails (a temporary problem reaching Neon Auth), retry it
+  // automatically instead of asking the user to press Retry. `error` changes on every
+  // failed attempt, which schedules the next one; null means an attempt is running.
+  const authCheckStartedAt = useRef(Date.now());
+  const [authSlow, setAuthSlow] = useState(false);
+  useEffect(() => {
+    if (state !== 'error' || error === null) return;
+    const timer = setTimeout(() => {
+      if (Date.now() - authCheckStartedAt.current >= AUTH_SLOW_AFTER_MS) setAuthSlow(true);
+      void refreshSession();
+    }, AUTH_RETRY_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [state, error, refreshSession]);
 
-  if (state === 'error') {
-    return (
-      <SafeAreaView className="flex-1 justify-center bg-slate-50 px-6 dark:bg-zinc-950">
-        <View className="mx-auto w-full max-w-md">
-          <Text className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-            {t('app.signInUnavailable')}
-          </Text>
-          <Text accessibilityRole="alert" className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            {errorMessage(error, 'error.authUnreachable')}
-          </Text>
-          <Pressable
-            accessibilityLabel={t('app.retrySignIn')}
-            accessibilityRole="button"
-            className="mt-5 min-h-11 items-center justify-center rounded-xl bg-brand-600 px-4 active:opacity-75"
-            onPress={() => void refreshSession()}>
-            <Text className="text-sm font-semibold text-white">{t('common.retry')}</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
+  // On start, show the loader until sign-in is confirmed and the server is ready.
+  if (
+    state === 'loading' ||
+    state === 'error' ||
+    (wakeReason === 'start' && serverState !== 'awake')
+  ) {
+    return <ServerLoader slow={serverState === 'slow' || authSlow} />;
   }
 
   const isAuthRoute = String(segments[0]) === '(auth)';
