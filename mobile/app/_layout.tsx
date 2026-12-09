@@ -8,7 +8,9 @@ import '../global.css';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { LanguageProvider, useLanguage } from '@/lib/i18n';
 import { registerForPushNotifications, useSupportNotificationHandling } from '@/lib/notifications';
+import { ServerLoader } from '@/components/ServerLoader';
 import { useColorScheme } from '@/components/useColorScheme';
+import { useServerWake } from '@/lib/serverWake';
 import { Redirect, useSegments, type Href } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -62,13 +64,18 @@ function RootLayoutNav() {
   }, [userId]);
   useSupportNotificationHandling(userId !== null);
 
-  useEffect(() => {
-    if (state !== 'loading') {
-      void SplashScreen.hideAsync();
-    }
-  }, [state]);
+  // Wake the (sleeping) server as soon as the app opens, and again after a long break.
+  const { state: serverState, reason: wakeReason } = useServerWake();
 
-  if (state === 'loading') return null;
+  // The loader below takes over from the system splash screen straight away.
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+
+  // On start, show the loader until both sign-in and the server are ready.
+  if (state === 'loading' || (wakeReason === 'start' && serverState !== 'awake')) {
+    return <ServerLoader slow={serverState === 'slow'} />;
+  }
 
   if (state === 'error') {
     return (
@@ -106,6 +113,8 @@ function RootLayoutNav() {
         <Stack.Screen name="support/[id]" options={{ title: t('support.threadTitle') }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>
+      {/* Back after a long break: cover the app (keeping its state) while the server wakes. */}
+      {serverState !== 'awake' ? <ServerLoader slow={serverState === 'slow'} /> : null}
     </ThemeProvider>
   );
 }

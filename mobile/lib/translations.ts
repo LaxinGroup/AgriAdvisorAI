@@ -167,6 +167,7 @@ export const en = {
   'ask.sendToSpecialist': 'Send to a specialist',
   'ask.specialistDetailsPlaceholder': 'Add details (optional)',
   'ask.specialistSent': "Sent. You'll get a reply in Support.",
+  'loader.slow': 'The server is taking longer than usual to respond. Still trying, please wait...',
 
   // Workspace
   'workspace.title': 'Workspace',
@@ -321,6 +322,7 @@ const afr: Translations = {
   'ask.sendToSpecialist': "Stuur na 'n spesialis",
   'ask.specialistDetailsPlaceholder': 'Voeg besonderhede by (opsioneel)',
   'ask.specialistSent': "Gestuur. Jy sal 'n antwoord in Ondersteuning kry.",
+  'loader.slow': 'Die bediener neem langer as gewoonlik om te antwoord. Ons probeer steeds, wag asseblief...',
   'workspace.title': 'Werkruimte',
   'workspace.placeholder': 'Werkruimtenutsmiddels sal hier verskyn wanneer hulle beskikbaar is.',
   'workspace.account': 'Rekening',
@@ -494,6 +496,7 @@ const es: Translations = {
   'ask.sendToSpecialist': 'Enviar a un especialista',
   'ask.specialistDetailsPlaceholder': 'Añade detalles (opcional)',
   'ask.specialistSent': 'Enviado. Recibirás una respuesta en Soporte.',
+  'loader.slow': 'El servidor está tardando más de lo normal en responder. Seguimos intentándolo, espera...',
   'workspace.title': 'Espacio de trabajo',
   'workspace.placeholder':
     'Las herramientas del espacio de trabajo aparecerán aquí cuando estén disponibles.',
@@ -667,6 +670,7 @@ const fr: Translations = {
   'ask.sendToSpecialist': 'Envoyer à un spécialiste',
   'ask.specialistDetailsPlaceholder': 'Ajouter des détails (facultatif)',
   'ask.specialistSent': 'Envoyé. Vous recevrez une réponse dans l’onglet Assistance.',
+  'loader.slow': 'Le serveur met plus de temps que d’habitude à répondre. Nouvel essai en cours, veuillez patienter...',
   'workspace.title': 'Espace de travail',
   'workspace.placeholder':
     'Les outils de l’espace de travail apparaîtront ici lorsqu’ils seront disponibles.',
